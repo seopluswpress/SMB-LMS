@@ -13,7 +13,7 @@ export default function MarketerPage() {
   const [user, setUser] = useState(null)
 
   useEffect(() => {
-    const userSession = localStorage.getItem('lms_user_session')
+    const userSession = localStorage.getItem('lms_auth_token')
     if (!userSession) {
       router.push('/login')
       return

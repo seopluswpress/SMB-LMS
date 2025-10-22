@@ -20,7 +20,7 @@ export default function Layout({ children, user }) {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const handleLogout = () => {
-    localStorage.removeItem('lms_user_session')
+    localStorage.removeItem('lms_auth_token')
     router.push('/login')
   }
 
@@ -68,10 +68,7 @@ export default function Layout({ children, user }) {
               </SheetTrigger>
               <SheetContent side="left" className="w-64">
                 <div className="flex items-center gap-2 mb-6">
-                  <div className="p-2 bg-primary rounded-lg">
-                    <GraduationCap className="h-6 w-6 text-primary-foreground" />
-                  </div>
-                  <span className="font-bold text-xl">LearnHub</span>
+                  <img src="/images/logo.webp" alt="LearnHub" className="h-20 w-auto align-center pt-6" />
                 </div>
                 <nav className="space-y-1">
                   <NavLinks />
@@ -80,10 +77,9 @@ export default function Layout({ children, user }) {
             </Sheet>
 
             <div className="flex items-center gap-2 cursor-pointer" onClick={() => router.push('/courses')}>
-              <div className="p-2 bg-primary rounded-lg">
-                <GraduationCap className="h-6 w-6 text-primary-foreground" />
-              </div>
-              <span className="font-bold text-xl hidden sm:block">LearnHub</span>
+              <div className="flex items-center gap-2 mb-6">
+                  <img src="/images/logo.webp" alt="LearnHub" className="h-20 w-auto align-center pt-6" />
+                </div>
             </div>
 
             <nav className="hidden md:flex items-center gap-1">

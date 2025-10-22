@@ -2,119 +2,115 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { jwtDecode } from 'jwt-decode'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Search, Clock, Users, Star, Play } from 'lucide-react'
 import Layout from '@/components/Layout'
+import { useToast } from '@/hooks/use-toast'
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000';
 
 export default function CoursesPage() {
   const router = useRouter()
+  const { toast } = useToast()
   const [user, setUser] = useState(null)
   const [courses, setCourses] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [enrolledCourses, setEnrolledCourses] = useState([])
 
+  // Fetch user + courses on load
   useEffect(() => {
-    const userSession = localStorage.getItem('lms_user_session')
-    if (!userSession) {
-      router.push('/login')
-      return
-    }
-    setUser(JSON.parse(userSession))
-    
-    // Get enrolled courses
-    const enrolled = JSON.parse(localStorage.getItem('enrolled_courses') || '[]')
-    setEnrolledCourses(enrolled)
-    
-    // Fetch courses
-    fetchCourses()
-  }, [])
+    const token = localStorage.getItem('lms_auth_token')
+    if (!token) return router.push('/login')
 
-  const fetchCourses = async () => {
-    // Mock courses data
-    const mockCourses = [
-      {
-        id: '1',
-        title: 'Introduction to Web Development',
-        description: 'Learn the fundamentals of HTML, CSS, and JavaScript',
-        instructor: 'John Doe',
-        thumbnail: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=400',
-        duration: '8 hours',
-        students: 1234,
-        rating: 4.8,
-        category: 'Development',
-        price: 'Free'
-      },
-      {
-        id: '2',
-        title: 'React Advanced Patterns',
-        description: 'Master advanced React patterns and best practices',
-        instructor: 'Jane Smith',
-        thumbnail: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=400',
-        duration: '12 hours',
-        students: 856,
-        rating: 4.9,
-        category: 'Development',
-        price: '$49'
-      },
-      {
-        id: '3',
-        title: 'UI/UX Design Fundamentals',
-        description: 'Create beautiful and functional user interfaces',
-        instructor: 'Mike Johnson',
-        thumbnail: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?w=400',
-        duration: '10 hours',
-        students: 2103,
-        rating: 4.7,
-        category: 'Design',
-        price: '$39'
-      },
-      {
-        id: '4',
-        title: 'Python for Data Science',
-        description: 'Analyze data and build machine learning models',
-        instructor: 'Sarah Williams',
-        thumbnail: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=400',
-        duration: '15 hours',
-        students: 3421,
-        rating: 4.9,
-        category: 'Data Science',
-        price: '$59'
-      },
-      {
-        id: '5',
-        title: 'Digital Marketing Mastery',
-        description: 'Learn SEO, social media, and content marketing',
-        instructor: 'Tom Brown',
-        thumbnail: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400',
-        duration: '6 hours',
-        students: 1567,
-        rating: 4.6,
-        category: 'Marketing',
-        price: 'Free'
-      },
-      {
-        id: '6',
-        title: 'Mobile App Development with React Native',
-        description: 'Build cross-platform mobile applications',
-        instructor: 'Emily Davis',
-        thumbnail: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?w=400',
-        duration: '20 hours',
-        students: 987,
-        rating: 4.8,
-        category: 'Development',
-        price: '$79'
-      }
-    ]
-    setCourses(mockCourses)
+    try {
+      const decodedUser = jwtDecode(token)
+      setUser(decodedUser)
+      fetchUserCourses(token)
+      fetchCourses(token)
+    } catch (error) {
+      console.error("Invalid token:", error)
+      localStorage.removeItem('lms_auth_token')
+      router.push('/login')
+    }
+  }, [router])
+
+  // ✅ Fetch all published courses
+  const fetchCourses = async (token) => {
+    setIsLoading(true)
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/courses`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) throw new Error('Failed to fetch courses')
+
+      const data = await res.json()
+      const published = data.filter(course => course.is_published)
+
+      const augmented = published.map((course, i) => ({
+        ...course,
+        id: course._id,
+        instructor: 'SMB Jugaad Team',
+        thumbnail: `https://picsum.photos/seed/${course._id}/400/300`,
+        duration: `${(i % 4) + 6} hours`,
+        students: Math.floor(Math.random() * 2000) + 500,
+        rating: (Math.random() * 0.5 + 4.5).toFixed(1),
+        category: ['Business', 'AI', 'Marketing'][i % 3],
+        price: (i % 2 === 0) ? 'Free' : `$${Math.floor(Math.random() * 50) + 29}`,
+      }))
+      setCourses(augmented)
+    } catch (err) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' })
+    } finally {
+      setIsLoading(false)
+    }
   }
 
+  // ✅ Fetch user’s enrolled courses from MongoDB
+  const fetchUserCourses = async (token) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/users`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) throw new Error('Failed to fetch user info')
+
+      const allUsers = await res.json()
+      const currentUser = allUsers.find(u => u.email === jwtDecode(token).email)
+      setEnrolledCourses(currentUser?.courses?.map(c => c._id || c) || [])
+    } catch (error) {
+      console.error('Error loading enrolled courses:', error)
+    }
+  }
+
+  // ✅ Enroll user into a course
   const handleEnroll = async (courseId) => {
-    const enrolled = [...enrolledCourses, courseId]
-    setEnrolledCourses(enrolled)
-    localStorage.setItem('enrolled_courses', JSON.stringify(enrolled))
+    const token = localStorage.getItem('lms_auth_token')
+    if (!token) return router.push('/login')
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/enroll`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ courseId }),
+      })
+
+      if (!res.ok) {
+        const errorData = await res.json()
+        throw new Error(errorData.message || 'Failed to enroll')
+      }
+
+      setEnrolledCourses(prev => [...prev, courseId])
+      toast({ title: 'Success', description: 'You have enrolled successfully!' })
+    } catch (error) {
+      toast({ title: 'Error', description: error.message, variant: 'destructive' })
+    }
   }
 
   const isEnrolled = (courseId) => enrolledCourses.includes(courseId)
@@ -125,14 +121,20 @@ export default function CoursesPage() {
     course.category.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
-  if (!user) return null
+  if (!user || isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      </div>
+    )
+  }
 
   return (
     <Layout user={user}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Explore Courses</h1>
-          <p className="text-muted-foreground mt-2">Discover new skills and advance your career</p>
+          <h1 className="text-3xl font-bold">Welcome, {user.username || 'Learner'}!</h1>
+          <p className="text-muted-foreground mt-2">Discover AI and business growth strategies</p>
         </div>
 
         <div className="relative">
@@ -149,11 +151,7 @@ export default function CoursesPage() {
           {filteredCourses.map((course) => (
             <Card key={course.id} className="overflow-hidden hover:shadow-lg transition-shadow">
               <div className="relative h-48 overflow-hidden">
-                <img
-                  src={course.thumbnail}
-                  alt={course.title}
-                  className="w-full h-full object-cover"
-                />
+                <img src={course.thumbnail} alt={course.title} className="w-full h-full object-cover" />
                 <Badge className="absolute top-2 right-2">{course.category}</Badge>
               </div>
               <CardHeader>
@@ -177,7 +175,7 @@ export default function CoursesPage() {
                   </div>
                 </div>
               </CardContent>
-              <CardFooter className="flex justify-between">
+              <CardFooter className="flex justify-between items-center">
                 <span className="font-bold text-lg">{course.price}</span>
                 {isEnrolled(course.id) ? (
                   <Button onClick={() => router.push(`/courses/${course.id}`)}>
